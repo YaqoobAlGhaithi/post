@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { improvePost, getPlatformTip } from '../services/improverService';
+import { generateImage } from '../services/imageGeneratorService';
 
 export type Platform = 'instagram' | 'linkedin' | 'twitter' | 'facebook';
 export type Tone = 'professional' | 'funny' | 'inspiring' | 'formal' | 'marketing';
@@ -26,19 +28,18 @@ export const useImprover = () => {
     setGeneratedImage('');
 
     try {
-      const res = await fetch("/api/improve", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: inputText, platform, tone, lang }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "فشل تحسين المنشور.");
+      // معالجة محلية بدون خادم
+      const improved = improvePost({ text: inputText, platform, tone, lang });
+      setImprovedText(improved);
+      
+      // الحصول على نصيحة منصة
+      const tip = getPlatformTip(platform, lang);
+      if (tip) {
+        setWarningMessage(tip);
       }
-      setImprovedText(data.improvedText);
     } catch (err: any) {
       console.error(err);
-      setErrorLocal(err.message || "حدث خطأ أثناء رصد التحسينات بالذكاء الاصطناعي.");
+      setErrorLocal(err.message || 'حدث خطأ أثناء تحسين المنشور.');
     } finally {
       setIsImproving(false);
     }
@@ -48,25 +49,17 @@ export const useImprover = () => {
     if (!improvedText) return;
     setIsGeneratingImage(true);
     setErrorLocal('');
-    setWarningMessage('');
 
     try {
-      const res = await fetch("/api/generate-image", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: improvedText }),
+      // توليد صورة محلية بدون API
+      const imageUrl = generateImage({ 
+        text: improvedText,
+        style: 'gradient'
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "فشل توليد الصورة الفنية.");
-      }
-      setGeneratedImage(data.imageUrl);
-      if (data.warning) {
-        setWarningMessage(data.warning);
-      }
+      setGeneratedImage(imageUrl);
     } catch (err: any) {
       console.error(err);
-      setErrorLocal(err.message || "عذراً، فشل توليد الصورة الفنية بالذكاء الاصطناعي.");
+      setErrorLocal(err.message || 'فشل توليد الصورة.');
     } finally {
       setIsGeneratingImage(false);
     }
